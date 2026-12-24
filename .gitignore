@@ -1,0 +1,14 @@
+# Runtime user state & settings (per-machine)
+config.json
+pet_info.json
+pet_state.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.log
