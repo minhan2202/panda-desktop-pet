@@ -1,24 +1,36 @@
-# Panda & Bamboo Desktop Pet 🐼🎋
+# Panda & Sloth Desktop Pet 🐼🦥🎋
 
-Desktop pet pixel-art siêu nhẹ cho Windows, **đồng bộ trạng thái thời gian thực với Antigravity** (suy nghĩ, sửa file, chạy lệnh, gặp lỗi, ăn mừng khi xong việc).
+Desktop pet pixel-art siêu nhẹ cho Windows, **đồng bộ trạng thái thời gian thực với Antigravity** (suy nghĩ, sửa file, chạy lệnh, gặp lỗi, ăn mừng khi xong việc) — kèm **2 skin có sẵn: Gấu trúc & Tre 🐼** và **Lười Đôi Chill 🦥**!
 
-![Preview](sprites_hq/_preview_light.png)
+![Panda Preview](sprites_hq/_preview_light.png)
+![Sloth Preview](skins/sloth/_preview_light.png)
 
 ## ✨ Tính năng nổi bật
 
 - **Cập nhật theo thời gian thực với Antigravity** qua Lifecycle Hooks (`hooks.json`):
   - Hiện **đúng ngữ cảnh đang làm** (tên file đang sửa/đọc, tóm tắt lệnh đang chạy, từ khóa tìm kiếm).
   - Tự đổi tư thế: `thinking`, `coding` (gõ laptop mini logo lá tre), `alert` (khi lỗi hoặc chờ bạn trả lời), `celebrate` (ăn mừng + confetti khi xong task).
-- **Tương tác vui vẻ:**
+  - **Winstreak Combo:** hoàn thành liên tiếp `3 / 5 / 10` task không lỗi sẽ bắn pháo hoa ăn mừng!
+- **2 skin pixel-art đổi nóng ngay trong menu:**
+  - `🐼 Gấu trúc & Tre` (`sprites_hq/`)
+  - `🦥 Lười Đôi Chill` (`skins/sloth/`) — kèm bộ lời thoại chill riêng!
+- **Vật lý ném xiên 2D thật sự (60 FPS):**
+  - Vẩy chuột ném bé theo đường **parabol thật** (vận tốc `(vx, vy)`, trọng lực `g = 2400 px/s²`, lực cản không khí, bật tường, bật trần, bật sàn & ma sát trượt!).
+  - **Lắc mạnh (Shake-to-Dizzy)** để bé quay mòng mòng bung confetti.
+- **Hỗ trợ đa màn hình (2+ monitors):**
+  - Menu **`🏃 Chạy qua chạy lại (Trái ⇄ Phải)`** đi mượt xuyên suốt tất cả các màn hình nối liền nhau (đọc vùng ảo bằng `GetSystemMetrics`).
+- **Tương tác vui vẻ khác:**
   - **Kéo thả** đặt ở bất kỳ đâu, tự nhớ vị trí & cài đặt (`config.json`).
-  - **Click trái** xoa đầu (nảy tim `♥` + `+5 XP`).
-  - **Double-click** cho ăn tre (lá tre rơi + `+10 XP`).
+  - **Click trái** xoa đầu (nảy tim `♥` + `+5 XP`), **Double-click** cho ăn tre/cà phê sữa đá (`+10 XP`).
   - **Click phải** mở menu:
+    - 🎭 Đổi skin (`Gấu trúc 🐼` / `Lười Đôi 🦥`)
+    - 👯 **Gọi thêm bạn (Playdate)** — rủ cả 2 bé cùng ngồi chơi & tán gẫu!
+    - 👑 **Phụ kiện mở khóa theo Level:** Kính râm (`Lv.5`), Vương miện (`Lv.10`), Tai nghe gaming (`Lv.20`)
+    - 🔮 **Xin quẻ dev hôm nay**
     - 📊 Thống kê & Cấp độ (XP, Level, Streak ngày, số task xong/lỗi hôm nay)
-    - 📝 Ghi chú nhanh (hiển thị câu bạn nhập ngay trên đầu bé)
-    - 🍅 Pomodoro 25/5 & Nhắc nghỉ mắt `20-20-20`
-    - 📏 Chỉnh kích thước (`120 / 160 / 200px`), độ mờ (`100 / 85 / 70%`), gắn mép màn hình (Peek Mode)
-    - 🔊 Âm thanh dễ thương tùy chọn (`winsound`), tự đi dạo, tự ngủ, khởi động cùng Windows.
+    - 📝 Ghi chú nhanh, 🍅 Pomodoro 25/5 & Nhắc nghỉ mắt `20-20-20`
+    - 📏 Kích thước (`120 / 160 / 200px`), độ mờ (`100 / 85 / 70%`), gắn mép màn hình (Peek Mode)
+    - 🔊 Âm thanh dễ thương tùy chọn (`winsound`), nhắc ngủ sau `23h00`, tự đi dạo, tự ngủ, khởi động cùng Windows.
 - **Siêu nhẹ, dễ chỉnh sửa:** Chỉ cần **Python 3.9+** và **Pillow** (không cần PyQt/Electron).
 
 ---
@@ -69,6 +81,7 @@ Bấm đúp vào **`setup.bat`** — script sẽ tự động:
 | `pet.py` | App desktop pet chính (giao diện, particles, XP/Level, Pomodoro, HTTP API). |
 | `sprites.py` | Loader ảnh pixel-art + tạo frame nhún nhảy / đi bộ / ăn mừng. |
 | `sprites_hq/` | Bộ ảnh pixel-art gấu trúc 6 tư thế gốc + `_preview_light.png`. |
+| `skins/sloth/` | Bộ ảnh pixel-art Lười Đôi Chill 6 tư thế gốc + `_preview_light.png`. |
 | `hook_bridge.py` | Cầu nối nhanh dịch sự kiện Antigravity → mood + bong bóng chat. |
 | `set_mood.py` | CLI đổi trạng thái pet thủ công. |
 | `setup.bat` | Trình cài đặt 1-click cho Windows. |

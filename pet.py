@@ -32,10 +32,94 @@ except ImportError:
 from sprites import (
     GRID_H,
     GRID_W,
+    SKINS,
     TRANSPARENT_HEX,
     build_sprites,
     flatten_for_tk,
 )
+
+SKIN_LABELS = {
+    "panda": "🐼 Gấu trúc & Tre",
+    "sloth": "🦥 Lười Đôi Chill",
+}
+
+SLOTH_PET_MESSAGES = [
+    "Từ từ thôiii… sướng quá~ 🦥",
+    "Hai đứa tui thích lắm nè!",
+    "Chill thôi bạn ơi, không vội~",
+    "Xoa nữa đi, đang loading… 3%",
+    "Hôm nay code chậm mà chắc nhé!",
+    "Ngáp cái rồi canh màn hình tiếp~",
+]
+
+SLOTH_FEED_MESSAGES = [
+    "Cà phê sữa đá hết sẩy! ☕",
+    "Ngụm này tỉnh cả hai đứa~",
+    "Bé con thích lá xanh lắm! 🌿",
+    "Uống xong lại muốn ngủ… zZ",
+]
+
+SLOTH_IDLE_CHIRPS = [
+    "Uống miếng nước chill chill~ 💧",
+    "Nghỉ xíu đi, deadline còn xa~",
+    "Từ từ rồi bug cũng tự sợ thôi!",
+    "Hai đứa tui đang ôm cành cây nè 🌿",
+    "Tâm bất biến giữa dòng bug vạn biến…",
+]
+
+DIZZY_MESSAGES = [
+    "Á á chóng mặt quáaa~ 😵",
+    "Dừng lại đi tui say xe rồi!",
+    "Thấy 2 ông mặt trời luôn! ✦",
+    "Đầu quay như chong chóng~",
+]
+
+LAND_MESSAGES = [
+    "Hạ cánh an toàn! 🪂",
+    "Ui nảy tưng tưng luôn~",
+    "Bịch! Đau mông xíu thôi!",
+    "Parkour đỉnh cao! 😎",
+]
+
+THROW_MESSAGES = [
+    "Weeeee~ bay rồi! 🚀",
+    "Éc! Ném xiên chuẩn vật lý!",
+    "Cho tui xin cái dù đi! 🪂",
+    "Tốc độ ánh sáng đâyyy~",
+]
+
+WALL_MESSAGES = [
+    "Đập tường luôn rồi! 💥",
+    "Bốp! Cứng quá trời!",
+    "Bật lại nào! 🏓",
+]
+
+FORTUNES = [
+    "Quẻ đại cát: Hôm nay merge không conflict! 🎉",
+    "Cẩn thận dấu ; trốn đâu đó lúc 17h! 👀",
+    "Bug này sẽ tự biến mất sau 1 ly cà phê ☕",
+    "Trà sữa full topping đang vẫy gọi bạn~ 🧋",
+    "Hôm nay code chạy 1 phát ăn ngay! ✨",
+    "Đừng deploy thứ 6 lúc 17h59 nha sếp! 😅",
+    "Ai đó sắp khen code của bạn xịn đó! 💖",
+    "Thở sâu 3 giây rồi fix tiếp là ra liền! 🌿",
+    "May mắn: hôm nay không gặp bug vô lý! 🍀",
+    "Lương tinh thần +999 nhờ bé pet dễ thương!",
+]
+
+PLAYDATE_LINES = [
+    ("Gấu trúc ơi cho miếng tre đi~", "Oke nè, cho mượn 1 cọng! 🎋"),
+    ("Hôm nay chill không bạn?", "Chill hết nấc luôn! ☕"),
+    ("Code xong chưa zị?", "Gần xong rồi, cố lên! 💪"),
+    ("Đổi chỗ ngồi xíu nha~", "Bám chắc cành cây nhé! 🌿"),
+]
+
+ACCESSORIES = {
+    "none": ("Không đeo", 1),
+    "crown": ("👑 Vương miện (Lv.10)", 10),
+    "sunglasses": ("😎 Kính râm (Lv.5)", 5),
+    "headphones": ("🎧 Tai nghe (Lv.20)", 20),
+}
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(BASE_DIR, "pet_state.json")
@@ -207,13 +291,21 @@ class PandaPetApp:
 
         # Load persisted settings & stats
         self.config = self._load_config()
+        self.skin = str(self.config.get("skin", "panda"))
+        if self.skin not in SKINS:
+            self.skin = "panda"
         self.scale = float(self.config.get("scale", 1.0))
         self.always_on_top = bool(self.config.get("always_on_top", True))
         self.show_bubbles = bool(self.config.get("show_bubbles", True))
         self.auto_sleep = bool(self.config.get("auto_sleep", True))
         self.sound_enabled = bool(self.config.get("sound_enabled", True))
         self.roam_enabled = bool(self.config.get("roam_enabled", True))
+        self.patrol_mode = bool(self.config.get("patrol_mode", False))
         self.eye_break_enabled = bool(self.config.get("eye_break_enabled", False))
+        self.gravity_enabled = bool(self.config.get("gravity_enabled", True))
+        self.accessory = str(self.config.get("accessory", "none"))
+        if self.accessory not in ACCESSORIES:
+            self.accessory = "none"
         self.opacity = float(self.config.get("opacity", 1.0))
 
         self.stats = self._load_info()
@@ -231,9 +323,29 @@ class PandaPetApp:
         self.last_roam_start = time.time()
         self.last_seq = 0
 
-        # Roaming state
+        # Roaming, physics & combo state
         self.roam_dir = 0  # -1 left, +1 right, 0 stopped
         self.roam_until = 0.0
+        self.fall_vy = 0.0
+        self.is_falling = False
+        self.task_combo = 0
+        self.last_night_warn = 0.0
+        self.drag_samples = []  # recent (t, x_root) for shake-to-dizzy
+        self.throw_samples = []  # recent (t, x_root, y_root) for 2D throw velocity
+        self.fall_vx = 0.0
+        self.phys_x = 0.0
+        self.phys_y = 0.0
+        self.last_phys_t = 0.0
+        self.throw_bounces = 0
+
+        # Companion playdate window
+        self.buddy_win = None
+        self.buddy_canvas = None
+        self.buddy_sprites = None
+        self.buddy_frame_idx = 0
+        self.buddy_sprite_item = None
+        self.buddy_after_id = None
+        self.last_playdate_chat = 0.0
 
         # Pomodoro state
         self.pomodoro_end = 0.0
@@ -260,7 +372,7 @@ class PandaPetApp:
         self.stats_win = None
 
         # Sprites
-        self.raw_sprites = build_sprites()
+        self.raw_sprites = build_sprites(self.skin)
         self.tk_sprites = {}
         self._rebuild_tk_sprites()
 
@@ -291,6 +403,7 @@ class PandaPetApp:
         self.bubble_tail_mask = None
         self.bubble_text_item = None
         self.sprite_item = None
+        self.accessory_items = []
 
         self._resize_window(reposition=True, use_saved=True)
         self._build_menu()
@@ -308,6 +421,7 @@ class PandaPetApp:
         # Start loops
         self._animate()
         self._animate_particles()
+        self._step_roam()
         self._poll_external()
         self._tick_timers()
 
@@ -316,13 +430,17 @@ class PandaPetApp:
     # ------------------------------------------------------------------
     def _load_config(self) -> dict:
         defaults = {
+            "skin": "panda",
             "scale": 1.0,
             "always_on_top": True,
             "show_bubbles": True,
             "auto_sleep": True,
             "sound_enabled": True,
             "roam_enabled": True,
+            "patrol_mode": False,
             "eye_break_enabled": False,
+            "gravity_enabled": True,
+            "accessory": "none",
             "opacity": 1.0,
             "x": None,
             "y": None,
@@ -340,13 +458,17 @@ class PandaPetApp:
     def _save_config(self):
         try:
             self.config.update({
+                "skin": self.skin,
                 "scale": self.scale,
                 "always_on_top": self.always_on_top,
                 "show_bubbles": self.show_bubbles,
                 "auto_sleep": self.auto_sleep,
                 "sound_enabled": self.sound_enabled,
                 "roam_enabled": self.roam_enabled,
+                "patrol_mode": self.patrol_mode,
                 "eye_break_enabled": self.eye_break_enabled,
+                "gravity_enabled": self.gravity_enabled,
+                "accessory": self.accessory,
                 "opacity": self.opacity,
                 "x": self.root.winfo_x(),
                 "y": self.root.winfo_y(),
@@ -447,11 +569,26 @@ class PandaPetApp:
         canvas_h = sprite_h + BUBBLE_AREA_H + 10
         return canvas_w, canvas_h, sprite_w, sprite_h
 
-    def _clamp_pos(self, x, y, w, h):
+    def _virtual_bounds(self):
+        """Return (left, top, right, bottom) spanning ALL connected monitors on Windows."""
+        try:
+            u = ctypes.windll.user32
+            left = int(u.GetSystemMetrics(76))    # SM_XVIRTUALSCREEN
+            top = int(u.GetSystemMetrics(77))     # SM_YVIRTUALSCREEN
+            width = int(u.GetSystemMetrics(78))   # SM_CXVIRTUALSCREEN
+            height = int(u.GetSystemMetrics(79))  # SM_CYVIRTUALSCREEN
+            if width > 0 and height > 0:
+                return left, top, left + width, top + height
+        except Exception:
+            pass
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
-        x = max(0, min(int(x), max(0, sw - w)))
-        y = max(0, min(int(y), max(0, sh - h)))
+        return 0, 0, sw, sh
+
+    def _clamp_pos(self, x, y, w, h):
+        v_left, v_top, v_right, v_bottom = self._virtual_bounds()
+        x = max(v_left, min(int(x), max(v_left, v_right - w)))
+        y = max(v_top, min(int(y), max(v_top, v_bottom - h)))
         return x, y
 
     def _resize_window(self, reposition=False, use_saved=False):
@@ -491,9 +628,23 @@ class PandaPetApp:
         self.menu = tk.Menu(self.root, tearoff=0)
 
         self.menu.add_command(label="📊 Thống kê & Cấp độ", command=self._open_stats_window)
+        self.menu.add_command(label="🔮 Xin quẻ dev hôm nay", command=self._draw_fortune)
         self.menu.add_command(label="📝 Ghi chú / Đổi câu nói", command=self._quick_note)
-        self.menu.add_command(label="Cho ăn tre 🎋 (+10 XP)", command=self._feed)
+        self.menu.add_command(label="Cho ăn tre/cà phê 🎋☕ (+10 XP)", command=self._feed)
         self.menu.add_separator()
+
+        skin_menu = tk.Menu(self.menu, tearoff=0)
+        for sk, label in SKIN_LABELS.items():
+            skin_menu.add_command(label=label, command=lambda s=sk: self._set_skin(s))
+        self.menu.add_cascade(label="🎭 Đổi skin", menu=skin_menu)
+
+        acc_menu = tk.Menu(self.menu, tearoff=0)
+        for key, (label, _req) in ACCESSORIES.items():
+            acc_menu.add_command(label=label, command=lambda a=key: self._set_accessory(a))
+        self.menu.add_cascade(label="👑 Phụ kiện (theo Level)", menu=acc_menu)
+
+        self.buddy_var = tk.BooleanVar(value=False)
+        self.menu.add_checkbutton(label="👯 Gọi thêm bạn (Playdate)", variable=self.buddy_var, command=self._toggle_buddy)
 
         mood_menu = tk.Menu(self.menu, tearoff=0)
         for key, label in MOOD_LABELS.items():
@@ -534,6 +685,12 @@ class PandaPetApp:
         self.roam_var = tk.BooleanVar(value=self.roam_enabled)
         self.menu.add_checkbutton(label="Tự đi dạo khi rảnh", variable=self.roam_var, command=self._toggle_roam)
 
+        self.patrol_var = tk.BooleanVar(value=self.patrol_mode)
+        self.menu.add_checkbutton(label="🏃 Chạy qua chạy lại (Trái ⇄ Phải)", variable=self.patrol_var, command=self._toggle_patrol)
+
+        self.gravity_var = tk.BooleanVar(value=self.gravity_enabled)
+        self.menu.add_checkbutton(label="Vật lý rơi nảy (Gravity)", variable=self.gravity_var, command=self._toggle_gravity)
+
         self.sleep_var = tk.BooleanVar(value=self.auto_sleep)
         self.menu.add_checkbutton(label="Tự ngủ khi rảnh", variable=self.sleep_var, command=self._toggle_auto_sleep)
 
@@ -554,9 +711,15 @@ class PandaPetApp:
         self.canvas.bind("<Button-3>", self._on_right_click)
 
     def _on_press(self, event):
+        now = time.time()
         self.dragging = True
         self.moved_during_drag = False
+        self.is_falling = False
+        self.fall_vx = 0.0
+        self.fall_vy = 0.0
         self.roam_dir = 0
+        self.drag_samples = [(now, event.x_root)]
+        self.throw_samples = [(now, event.x_root, event.y_root)]
         self.drag_start_x = event.x_root
         self.drag_start_y = event.y_root
         self.win_start_x = self.root.winfo_x()
@@ -571,12 +734,61 @@ class PandaPetApp:
             self.moved_during_drag = True
         self.root.geometry(f"+{self.win_start_x + dx}+{self.win_start_y + dy}")
 
+        # Track recent 2D positions for true projectile throw velocity
+        now = time.time()
+        self.throw_samples.append((now, event.x_root, event.y_root))
+        self.throw_samples = [(t, x, y) for (t, x, y) in self.throw_samples if (now - t) <= 0.16]
+
+        # Track rapid horizontal reversals for Shake-to-Dizzy!
+        self.drag_samples.append((now, event.x_root))
+        self.drag_samples = [(t, x) for (t, x) in self.drag_samples if (now - t) <= 0.7]
+        if len(self.drag_samples) >= 8:
+            reversals = 0
+            last_dir = 0
+            for i in range(1, len(self.drag_samples)):
+                step = self.drag_samples[i][1] - self.drag_samples[i - 1][1]
+                if abs(step) < 6:
+                    continue
+                cur_dir = 1 if step > 0 else -1
+                if last_dir and cur_dir != last_dir:
+                    reversals += 1
+                last_dir = cur_dir
+            if reversals >= 4:
+                self.drag_samples.clear()
+                play_sfx("error", self.sound_enabled)
+                self._spawn_particles("confetti", count=6)
+                self.set_mood("alert", message=random.choice(DIZZY_MESSAGES), duration=3.0, source="dizzy")
+
+    def _compute_throw_velocity(self):
+        """Estimate launch (vx, vy) in px/s from recent drag gesture samples."""
+        if len(self.throw_samples) < 2:
+            return 0.0, 0.0
+        t0, x0, y0 = self.throw_samples[0]
+        t1, x1, y1 = self.throw_samples[-1]
+        dt = t1 - t0
+        if dt < 0.015:
+            return 0.0, 0.0
+        # If user held still before releasing, launch velocity should be near 0
+        if (time.time() - t1) > 0.12:
+            return 0.0, 0.0
+        vx = (x1 - x0) / dt
+        vy = (y1 - y0) / dt
+        # Clamp to fun playable bounds
+        max_v = 2400.0
+        vx = max(-max_v, min(max_v, vx))
+        vy = max(-max_v, min(max_v, vy))
+        return vx, vy
+
     def _on_release(self, _event):
         was_click = self.dragging and not self.moved_during_drag
         was_drag = self.dragging and self.moved_during_drag
         self.dragging = False
         if was_drag:
+            vx, vy = self._compute_throw_velocity()
+            self.throw_samples.clear()
             self._save_config()
+            if self.gravity_enabled:
+                self._start_throw(vx, vy)
         elif was_click:
             self._pet()
 
@@ -591,8 +803,278 @@ class PandaPetApp:
             self.menu.grab_release()
 
     # ------------------------------------------------------------------
-    # Interactions & Actions
+    # Interactions & Actions (2D Projectile Physics!)
     # ------------------------------------------------------------------
+    def _floor_y(self) -> int:
+        _, canvas_h, _, _ = self._canvas_size()
+        _, _, _, v_bottom = self._virtual_bounds()
+        return max(0, v_bottom - canvas_h - 56)
+
+    def _start_throw(self, vx: float, vy: float):
+        floor_y = self._floor_y()
+        cur_x = float(self.root.winfo_x())
+        cur_y = float(self.root.winfo_y())
+        speed = (vx * vx + vy * vy) ** 0.5
+
+        # Start physics if airborne OR launched with real horizontal/upward speed
+        if cur_y < floor_y - 12 or abs(vx) > 140 or vy < -140:
+            self.is_falling = True
+            self.phys_x = cur_x
+            self.phys_y = cur_y
+            self.fall_vx = vx
+            self.fall_vy = vy
+            self.last_phys_t = time.time()
+            self.throw_bounces = 0
+            if speed > 480:
+                play_sfx("pet", self.sound_enabled)
+                self._spawn_particles("confetti", count=5)
+                if vx > 150:
+                    self.mood = "walk_right"
+                elif vx < -150:
+                    self.mood = "walk_left"
+                self.show_bubble(random.choice(THROW_MESSAGES), duration=2.2)
+            self._step_physics()
+
+    def _step_physics(self):
+        """Real dt-integrated 2D projectile motion with gravity, drag, wall & floor bounce."""
+        if not self.is_falling or self.dragging:
+            self.is_falling = False
+            return
+
+        now = time.time()
+        dt = now - self.last_phys_t
+        self.last_phys_t = now
+        dt = max(0.004, min(0.05, dt))
+
+        v_left, v_top, v_right, _ = self._virtual_bounds()
+        canvas_w, _, _, _ = self._canvas_size()
+        min_x = float(v_left)
+        max_x = float(max(v_left, v_right - canvas_w))
+        min_y = float(v_top)
+        floor_y = float(self._floor_y())
+
+        # Kinematics: gravity acceleration + gentle air resistance
+        gravity = 2400.0  # px/s^2
+        air_drag = 0.994 ** (dt * 60.0)
+        self.fall_vy += gravity * dt
+        self.fall_vx *= air_drag
+
+        self.phys_x += self.fall_vx * dt
+        self.phys_y += self.fall_vy * dt
+
+        hit_wall = False
+        # Left / right wall bounce across ALL monitors
+        if self.phys_x < min_x:
+            self.phys_x = min_x
+            if abs(self.fall_vx) > 380:
+                hit_wall = True
+            self.fall_vx = abs(self.fall_vx) * 0.66
+            self.mood = "walk_right"
+        elif self.phys_x > max_x:
+            self.phys_x = max_x
+            if abs(self.fall_vx) > 380:
+                hit_wall = True
+            self.fall_vx = -abs(self.fall_vx) * 0.66
+            self.mood = "walk_left"
+
+        # Ceiling bounce
+        if self.phys_y < min_y:
+            self.phys_y = min_y
+            self.fall_vy = abs(self.fall_vy) * 0.55
+
+        if hit_wall:
+            play_sfx("error", self.sound_enabled)
+            self._spawn_particles("bamboo", count=5)
+            self.show_bubble(random.choice(WALL_MESSAGES), duration=1.8)
+
+        # Floor bounce + ground friction
+        grounded_stop = False
+        if self.phys_y >= floor_y:
+            self.phys_y = floor_y
+            if self.fall_vy > 190:
+                # Elastic bounce with slight energy loss & horizontal friction
+                self.fall_vy = -self.fall_vy * 0.54
+                self.fall_vx *= 0.84
+                self.throw_bounces += 1
+                self._spawn_particles("bamboo", count=3)
+            else:
+                # Sliding/rolling on the floor with kinetic friction
+                self.fall_vy = 0.0
+                self.fall_vx *= 0.88 ** (dt * 60.0)
+                if abs(self.fall_vx) < 28.0:
+                    grounded_stop = True
+
+        self.root.geometry(f"+{int(round(self.phys_x))}+{int(round(self.phys_y))}")
+
+        if grounded_stop:
+            self.is_falling = False
+            self.fall_vx = 0.0
+            self.fall_vy = 0.0
+            self._save_config()
+            if self.throw_bounces > 0:
+                self._spawn_particles("bamboo", count=4)
+                self.show_bubble(random.choice(LAND_MESSAGES), duration=2.4)
+            return
+
+        self.root.after(16, self._step_physics)
+
+    def _draw_fortune(self):
+        play_sfx("task_done", self.sound_enabled)
+        self._spawn_particles("confetti", count=10)
+        self.set_mood("celebrate", message=random.choice(FORTUNES), duration=5.5, source="fortune")
+
+    def _set_accessory(self, acc_key: str):
+        if acc_key not in ACCESSORIES:
+            return
+        label, req_lvl = ACCESSORIES[acc_key]
+        cur_lvl = int(self.stats.get("level", 1))
+        if cur_lvl < req_lvl:
+            play_sfx("error", self.sound_enabled)
+            self.show_bubble(f"Cần đạt Lv.{req_lvl} để mở {label}! 🔒", duration=3.5)
+            return
+        self.accessory = acc_key
+        self._draw_accessory()
+        self._save_config()
+        if acc_key != "none":
+            play_sfx("pet", self.sound_enabled)
+            self._spawn_particles("confetti", count=6)
+            self.show_bubble(f"Ngầu đét với {label}! ✨", duration=3.0)
+
+    def _clear_accessory_items(self):
+        for item in self.accessory_items:
+            self.canvas.delete(item)
+        self.accessory_items = []
+
+    def _draw_accessory(self):
+        self._clear_accessory_items()
+        if self.accessory == "none":
+            return
+        canvas_w, _, _, sprite_h = self._canvas_size()
+        cx = canvas_w // 2
+        top_y = BUBBLE_AREA_H + int(sprite_h * 0.14)
+        eye_y = BUBBLE_AREA_H + int(sprite_h * 0.43)
+
+        if self.accessory == "crown":
+            pts = [
+                cx - 18, top_y + 10,
+                cx - 20, top_y - 6,
+                cx - 9, top_y + 2,
+                cx, top_y - 10,
+                cx + 9, top_y + 2,
+                cx + 20, top_y - 6,
+                cx + 18, top_y + 10,
+            ]
+            c = self.canvas.create_polygon(pts, fill="#ffd452", outline="#5c4312", width=2)
+            gem = self.canvas.create_oval(cx - 3, top_y + 2, cx + 3, top_y + 8, fill="#ff5b77", outline="")
+            self.accessory_items.extend([c, gem])
+        elif self.accessory == "sunglasses":
+            g1 = self.canvas.create_rectangle(cx - 22, eye_y - 5, cx - 4, eye_y + 7, fill="#1f1b24", outline="#111111", width=2)
+            g2 = self.canvas.create_rectangle(cx + 4, eye_y - 5, cx + 22, eye_y + 7, fill="#1f1b24", outline="#111111", width=2)
+            br = self.canvas.create_line(cx - 4, eye_y, cx + 4, eye_y, fill="#111111", width=2)
+            hl = self.canvas.create_line(cx - 19, eye_y - 2, cx - 14, eye_y - 2, fill="#ffffff", width=2)
+            self.accessory_items.extend([g1, g2, br, hl])
+        elif self.accessory == "headphones":
+            arc = self.canvas.create_arc(cx - 36, top_y + 2, cx + 36, top_y + 62, start=0, extent=180, style="arc", outline="#ff6b8b", width=5)
+            l_cup = self.canvas.create_oval(cx - 42, eye_y - 10, cx - 28, eye_y + 12, fill="#ff6b8b", outline="#2e2422", width=2)
+            r_cup = self.canvas.create_oval(cx + 28, eye_y - 10, cx + 42, eye_y + 12, fill="#ff6b8b", outline="#2e2422", width=2)
+            self.accessory_items.extend([arc, l_cup, r_cup])
+
+    def _toggle_gravity(self):
+        self.gravity_enabled = bool(self.gravity_var.get())
+        self._save_config()
+
+    def _toggle_buddy(self):
+        if self.buddy_var.get():
+            self._open_buddy()
+        else:
+            self._close_buddy()
+
+    def _open_buddy(self):
+        self._close_buddy()
+        buddy_skin = "panda" if self.skin == "sloth" else "sloth"
+        raw = build_sprites(buddy_skin)
+        self.buddy_sprites = [
+            ImageTk.PhotoImage(flatten_for_tk(f, scale=max(0.7, self.scale * 0.85)))
+            for f in raw["idle"]
+        ]
+        self.buddy_frame_idx = 0
+
+        win = tk.Toplevel(self.root)
+        self.buddy_win = win
+        win.overrideredirect(True)
+        win.attributes("-topmost", self.always_on_top)
+        win.configure(bg=TRANSPARENT_HEX)
+        try:
+            win.attributes("-transparentcolor", TRANSPARENT_HEX)
+        except tk.TclError:
+            pass
+        bw = 160
+        bh = 160
+        bx = max(6, self.root.winfo_x() - bw + 20)
+        by = self.root.winfo_y() + (self._canvas_size()[1] - bh)
+        win.geometry(f"{bw}x{bh}+{bx}+{by}")
+
+        c = tk.Canvas(win, width=bw, height=bh, bg=TRANSPARENT_HEX, highlightthickness=0, bd=0)
+        c.pack()
+        self.buddy_canvas = c
+        self.buddy_sprite_item = c.create_image(bw // 2, bh // 2, image=self.buddy_sprites[0])
+        self._animate_buddy()
+        self.last_playdate_chat = time.time() - 12
+        self.show_bubble("Có bạn qua chơi nè! 👯", duration=3.0)
+
+    def _animate_buddy(self):
+        if self.buddy_win is None or not self.buddy_win.winfo_exists():
+            return
+        img = self.buddy_sprites[self.buddy_frame_idx % len(self.buddy_sprites)]
+        self.buddy_canvas.itemconfig(self.buddy_sprite_item, image=img)
+        self.buddy_frame_idx = (self.buddy_frame_idx + 1) % len(self.buddy_sprites)
+
+        # Follow smoothly beside main pet
+        bw = 160
+        bh = 160
+        target_x = self.root.winfo_x() - bw + 26
+        if target_x < 6:
+            target_x = self.root.winfo_x() + self._canvas_size()[0] - 26
+        target_y = self.root.winfo_y() + (self._canvas_size()[1] - bh)
+        self.buddy_win.geometry(f"+{target_x}+{target_y}")
+
+        # Occasional playful chat line
+        if (time.time() - self.last_playdate_chat) > 28 and not self.bubble_text:
+            self.last_playdate_chat = time.time()
+            line_a, line_b = random.choice(PLAYDATE_LINES)
+            self.show_bubble(f"{line_a}\n→ {line_b}", duration=4.5)
+
+        self.buddy_after_id = self.root.after(260, self._animate_buddy)
+
+    def _close_buddy(self):
+        if self.buddy_after_id is not None:
+            try:
+                self.root.after_cancel(self.buddy_after_id)
+            except Exception:
+                pass
+            self.buddy_after_id = None
+        if self.buddy_win is not None:
+            try:
+                self.buddy_win.destroy()
+            except Exception:
+                pass
+            self.buddy_win = None
+
+    def _set_skin(self, new_skin: str):
+        if new_skin not in SKINS or new_skin == self.skin:
+            return
+        self.skin = new_skin
+        self.raw_sprites = build_sprites(self.skin)
+        self._rebuild_tk_sprites()
+        self._draw_current_frame()
+        self._save_config()
+        if self.buddy_win is not None and self.buddy_win.winfo_exists():
+            self._open_buddy()
+        play_sfx("pet", self.sound_enabled)
+        self._spawn_particles("confetti", count=8)
+        msg = "Chào bạn, tụi mình chill thôi~ 🦥☕" if self.skin == "sloth" else "Gấu trúc quay lại rồi nè! 🐼🎋"
+        self.set_mood("wave", message=msg, duration=3.5, source="skin")
+
     def _pet(self):
         self.stats["pet_count"] = int(self.stats.get("pet_count", 0)) + 1
         self.last_interaction = time.time()
@@ -601,10 +1083,11 @@ class PandaPetApp:
         play_sfx("pet", self.sound_enabled)
         self._spawn_particles("heart", count=4)
         pc = self.stats["pet_count"]
+        pool = SLOTH_PET_MESSAGES if self.skin == "sloth" else PET_MESSAGES
         if pc % 5 == 0:
             msg = f"Được xoa {pc} lần rồi, sướng xỉu! 🥰"
         else:
-            msg = random.choice(PET_MESSAGES)
+            msg = random.choice(pool)
         self.set_mood("happy", message=msg, duration=3.0, source="pet")
         self._add_xp(5, "pet")
 
@@ -616,10 +1099,14 @@ class PandaPetApp:
         play_sfx("feed", self.sound_enabled)
         self._spawn_particles("bamboo", count=5)
         fc = self.stats["feed_count"]
+        pool = SLOTH_FEED_MESSAGES if self.skin == "sloth" else FEED_MESSAGES
         if fc % 3 == 0:
-            msg = f"No căng bụng với {fc} cọng tre! 🎋"
+            if self.skin == "sloth":
+                msg = f"Uống hết {fc} ly cà phê rồi~ ☕"
+            else:
+                msg = f"No căng bụng với {fc} cọng tre! 🎋"
         else:
-            msg = random.choice(FEED_MESSAGES)
+            msg = random.choice(pool)
         self.set_mood("eating", message=msg, duration=3.8, source="feed")
         self._add_xp(10, "feed")
 
@@ -653,10 +1140,10 @@ class PandaPetApp:
 
     def _snap_to_edge(self):
         canvas_w, canvas_h, _, _ = self._canvas_size()
-        sw = self.root.winfo_screenwidth()
+        v_left, _, v_right, _ = self._virtual_bounds()
         x = self.root.winfo_x()
         y = self.root.winfo_y()
-        target_x = 6 if (x + canvas_w // 2) < (sw // 2) else (sw - canvas_w - 6)
+        target_x = (v_left + 6) if (x + canvas_w // 2) < ((v_left + v_right) // 2) else (v_right - canvas_w - 6)
         x, y = self._clamp_pos(target_x, y, canvas_w, canvas_h)
         self.root.geometry(f"+{x}+{y}")
         self._save_config()
@@ -696,9 +1183,62 @@ class PandaPetApp:
 
     def _toggle_roam(self):
         self.roam_enabled = bool(self.roam_var.get())
-        if not self.roam_enabled:
+        if not self.roam_enabled and not self.patrol_mode:
             self.roam_dir = 0
         self._save_config()
+
+    def _toggle_patrol(self):
+        self.patrol_mode = bool(self.patrol_var.get())
+        if self.patrol_mode:
+            self.roam_dir = 1
+            self.roam_until = 0.0
+            self.mood = "walk_right"
+            self.frame_idx = 0
+            self.show_bubble("Chạy tuần tra trái ⇄ phải đây! 🏃💨", duration=3.0)
+        else:
+            self.roam_dir = 0
+            if self.mood in ("walk_left", "walk_right"):
+                self.mood = "idle"
+                self.frame_idx = 0
+            self.show_bubble("Nghỉ chân đứng yên nha~", duration=2.5)
+        self._save_config()
+
+    def _step_roam(self):
+        now = time.time()
+        should_walk = (
+            not self.dragging
+            and not self.is_falling
+            and (
+                (self.patrol_mode and self.mood in ("idle", "walk_left", "walk_right"))
+                or (self.roam_dir != 0 and now < self.roam_until and self.mood in ("walk_left", "walk_right"))
+            )
+        )
+        if should_walk:
+            if self.roam_dir == 0:
+                self.roam_dir = 1
+            canvas_w, _, _, _ = self._canvas_size()
+            v_left, _, v_right, _ = self._virtual_bounds()
+            nx = self.root.winfo_x() + self.roam_dir * 4
+            ny = self.root.winfo_y()
+            if nx <= v_left + 6:
+                nx = v_left + 6
+                self.roam_dir = 1
+                self.mood = "walk_right"
+            elif nx >= v_right - canvas_w - 6:
+                nx = max(v_left + 6, v_right - canvas_w - 6)
+                self.roam_dir = -1
+                self.mood = "walk_left"
+            else:
+                self.mood = "walk_right" if self.roam_dir > 0 else "walk_left"
+            self.root.geometry(f"+{nx}+{ny}")
+        elif self.roam_dir != 0 and not self.patrol_mode and now >= self.roam_until:
+            self.roam_dir = 0
+            if self.mood in ("walk_left", "walk_right"):
+                self.mood = "idle"
+                self.frame_idx = 0
+            self._save_config()
+
+        self.root.after(30, self._step_roam)
 
     def _toggle_auto_sleep(self):
         self.auto_sleep = bool(self.sleep_var.get())
@@ -734,9 +1274,10 @@ class PandaPetApp:
         lvl = int(self.stats.get("level", 1))
         streak = int(self.stats.get("streak_days", 1))
 
+        title_text = f"🦥 Lười Đôi Chill — Lv.{lvl}" if self.skin == "sloth" else f"🐼 Panda Bamboo — Lv.{lvl}"
         tk.Label(
             win,
-            text=f"🐼 Panda Bamboo — Lv.{lvl}",
+            text=title_text,
             font=("Segoe UI", 12, "bold"),
             bg="#fffdf7",
             fg="#241d1c",
@@ -776,6 +1317,7 @@ class PandaPetApp:
         tk.Button(win, text="Đóng", command=win.destroy, bg="#74c349", fg="#ffffff", relief="flat", padx=16, pady=4).pack(pady=(0, 12))
 
     def _quit(self):
+        self._close_buddy()
         self._save_config()
         self._save_info()
         self.root.destroy()
@@ -930,6 +1472,7 @@ class PandaPetApp:
         frames = self.tk_sprites.get(self.mood) or self.tk_sprites["idle"]
         img = frames[self.frame_idx % len(frames)]
         self.canvas.itemconfig(self.sprite_item, image=img)
+        self._draw_accessory()
 
     def _animate(self):
         now = time.time()
@@ -948,28 +1491,7 @@ class PandaPetApp:
             self.mood = "idle"
             self.frame_idx = 0
 
-        # Stop roaming when timer expires
-        if self.roam_dir != 0 and now >= self.roam_until:
-            self.roam_dir = 0
-            if self.mood in ("walk_left", "walk_right"):
-                self.mood = "idle"
-                self.frame_idx = 0
-            self._save_config()
-
-        # Perform roaming step
-        if self.roam_dir != 0 and not self.dragging:
-            canvas_w, canvas_h, _, _ = self._canvas_size()
-            sw = self.root.winfo_screenwidth()
-            nx = self.root.winfo_x() + self.roam_dir * 4
-            ny = self.root.winfo_y()
-            if nx <= 12:
-                self.roam_dir = 1
-                self.mood = "walk_right"
-            elif nx >= sw - canvas_w - 12:
-                self.roam_dir = -1
-                self.mood = "walk_left"
-            else:
-                self.root.geometry(f"+{nx}+{ny}")
+        # Stop roaming when timer expires (handled smoothly by _step_roam)
 
         # Auto-sleep after idle timeout
         if (
@@ -985,24 +1507,26 @@ class PandaPetApp:
         if self.mood == "sleepy" and random.random() < 0.16:
             self._spawn_particles("zzz", count=1)
 
-        # Occasional cheerful chirp or short stroll while idle
+        # Occasional cheerful chirp or full-screen stroll while idle
         if (
             not self.external_lock
             and not self.dragging
+            and not self.patrol_mode
             and self.mood == "idle"
             and not self.bubble_text
-            and (now - self.last_chirp) > IDLE_CHIRP_SEC
+            and (now - self.last_chirp) > 16
         ):
             self.last_chirp = now
-            if self.roam_enabled and random.random() < 0.45:
+            if self.roam_enabled and random.random() < 0.65:
                 self.roam_dir = random.choice([-1, 1])
-                self.roam_until = now + random.uniform(3.5, 6.0)
+                self.roam_until = now + random.uniform(12.0, 22.0)
                 self.mood = "walk_right" if self.roam_dir > 0 else "walk_left"
                 self.frame_idx = 0
             else:
+                chirps = SLOTH_IDLE_CHIRPS if self.skin == "sloth" else IDLE_CHIRPS
                 self.set_mood(
                     random.choice(["wave", "happy", "idle"]),
-                    message=random.choice(IDLE_CHIRPS),
+                    message=random.choice(chirps),
                     duration=3.5,
                     source="chirp",
                 )
@@ -1044,6 +1568,12 @@ class PandaPetApp:
                 play_sfx("pet", self.sound_enabled)
                 self.show_bubble("Nhìn xa 20s cho đỡ mỏi mắt nhé~ 👀", duration=6.0)
 
+        # Gentle late-night reminder (23:00 - 05:00, once per hour)
+        hr = datetime.datetime.now().hour
+        if (hr >= 23 or hr < 5) and (now - self.last_night_warn) > 3600:
+            self.last_night_warn = now
+            self.show_bubble("Khuya rồi ngủ sớm đi sếp ơi~ 🌙", duration=6.5)
+
         self.root.after(1000, self._tick_timers)
 
     # ------------------------------------------------------------------
@@ -1059,18 +1589,26 @@ class PandaPetApp:
             self.last_seq = seq
 
         self._roll_daily_stats_and_streak()
+        new_skin = str(data.get("skin", "")).strip().lower()
+        if new_skin in SKINS and new_skin != self.skin:
+            self._set_skin(new_skin)
         mood = str(data.get("mood", "")).strip().lower()
         message = str(data.get("message", "")).strip()
         duration = float(data.get("duration", 0) or 0)
         event_type = str(data.get("event_type", "")).strip().lower()
 
         if event_type == "task_done":
+            self.task_combo += 1
             self.stats["tasks_done_today"] = int(self.stats.get("tasks_done_today", 0)) + 1
             play_sfx("task_done", self.sound_enabled)
             self._spawn_particles("confetti", count=10)
             mood = "celebrate"
+            if self.task_combo in (3, 5, 10) or (self.task_combo > 10 and self.task_combo % 5 == 0):
+                self._spawn_particles("confetti", count=16)
+                message = f"Winstreak x{self.task_combo}! Đỉnh nóc kịch trần! 🔥"
             self._add_xp(15, "task_done")
         elif event_type == "error":
+            self.task_combo = 0
             self.stats["errors_today"] = int(self.stats.get("errors_today", 0)) + 1
             play_sfx("error", self.sound_enabled)
             self._save_info()

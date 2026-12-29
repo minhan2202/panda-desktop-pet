@@ -10,14 +10,22 @@ TRANSPARENT_RGBA = (255, 0, 255, 255)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HQ_DIR = os.path.join(BASE_DIR, "sprites_hq")
 
+SKINS = {
+    "panda": HQ_DIR,
+    "sloth": os.path.join(BASE_DIR, "skins", "sloth"),
+}
+
 GRID_W = 160
 GRID_H = 160
 
 
-def _load_pose(name: str) -> Image.Image:
-    path = os.path.join(HQ_DIR, f"{name}.png")
+def _load_pose(name: str, skin: str = "panda") -> Image.Image:
+    skin_dir = SKINS.get(skin, HQ_DIR)
+    path = os.path.join(skin_dir, f"{name}.png")
+    if not os.path.exists(path):
+        path = os.path.join(HQ_DIR, f"{name}.png")
     img = Image.open(path).convert("RGBA")
-    if name == "sleepy":
+    if name == "sleepy" and skin == "panda":
         # Deepen pale "zZ" slightly so it stays legible on light wallpapers too
         px = img.load()
         w, h = img.size
@@ -76,14 +84,14 @@ def _add_sparkles(img: Image.Image, positions) -> Image.Image:
     return out
 
 
-def build_sprites():
-    """Return dict: mood -> list of RGBA PIL Images (160x160)."""
-    idle = _load_pose("idle")
-    coding = _load_pose("coding")
-    happy = _load_pose("happy")
-    eating = _load_pose("eating")
-    thinking = _load_pose("thinking")
-    sleepy = _load_pose("sleepy")
+def build_sprites(skin: str = "panda"):
+    """Return dict: mood -> list of RGBA PIL Images (160x160) for given skin."""
+    idle = _load_pose("idle", skin)
+    coding = _load_pose("coding", skin)
+    happy = _load_pose("happy", skin)
+    eating = _load_pose("eating", skin)
+    thinking = _load_pose("thinking", skin)
+    sleepy = _load_pose("sleepy", skin)
 
     return {
         "idle": [
